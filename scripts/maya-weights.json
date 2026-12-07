@@ -1,0 +1,320 @@
+{
+  "maya_revision": "840462141b2573361d9841189cff68ad4c97eebb",
+  "presets": {
+    "deepseek-v41": [
+      {
+        "repo": "turboderp/DeepSeek-V4.1-Flash-1017-exl3",
+        "revision": "9183eaaeb6f08dff6ee5b6e34b852911cf6733c9",
+        "files": [
+          "chat_template.jinja",
+          "config.json",
+          "model-00001-of-00026.safetensors",
+          "model-00002-of-00026.safetensors",
+          "model-00003-of-00026.safetensors",
+          "model-00004-of-00026.safetensors",
+          "model-00005-of-00026.safetensors",
+          "model-00006-of-00026.safetensors",
+          "model-00007-of-00026.safetensors",
+          "model-00008-of-00026.safetensors",
+          "model-00009-of-00026.safetensors",
+          "model-00010-of-00026.safetensors",
+          "model-00011-of-00026.safetensors",
+          "model-00012-of-00026.safetensors",
+          "model-00013-of-00026.safetensors",
+          "model-00014-of-00026.safetensors",
+          "model-00015-of-00026.safetensors",
+          "model-00016-of-00026.safetensors",
+          "model-00017-of-00026.safetensors",
+          "model-00018-of-00026.safetensors",
+          "model-00019-of-00026.safetensors",
+          "model-00020-of-00026.safetensors",
+          "model-00021-of-00026.safetensors",
+          "model-00022-of-00026.safetensors",
+          "model-00023-of-00026.safetensors",
+          "model-00024-of-00026.safetensors",
+          "model-00025-of-00026.safetensors",
+          "model-00026-of-00026.safetensors",
+          "model.safetensors.index.json",
+          "quantization_config.json",
+          "tokenizer.json",
+          "tokenizer_config.json"
+        ]
+      },
+      {
+        "repo": "peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF",
+        "revision": "758b04c62d2572f4381d067b32d4686a1c4275b3",
+        "files": [
+          "Engram-BF16/model-00047-of-00048.safetensors",
+          "Engram-BF16/model-00048-of-00048.safetensors"
+        ]
+      },
+      {
+        "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "revision": "1bae0e1088993b9b82de08f59de5be5a34e42170",
+        "files": [
+          "model-00001-of-00048.safetensors",
+          "config.json"
+        ]
+      }
+    ],
+    "deepseek-v41-abliterated": [
+      {
+        "repo": "orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF",
+        "revision": "349470a09c1fca35862b0796e726b9fe00a947df",
+        "files": [
+          "Mix-128G/DeepSeek-V4.1-Flash-1017-abliterated-Mix-128G-00001-of-00005.gguf",
+          "Mix-128G/DeepSeek-V4.1-Flash-1017-abliterated-Mix-128G-00003-of-00005.gguf",
+          "Mix-128G/DeepSeek-V4.1-Flash-1017-abliterated-Mix-128G-00004-of-00005.gguf",
+          "Mix-128G/DeepSeek-V4.1-Flash-1017-abliterated-Mix-128G-00005-of-00005.gguf"
+        ]
+      },
+      {
+        "repo": "peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF",
+        "revision": "c33d87b8c7a3b7d55e71324dc82395587a870b0b",
+        "files": [
+          "Maya-XS/DeepSeek-V4.1-Flash-1017-Maya-XS-IQ1_S-00004-of-00005.gguf",
+          "Maya-XS/DeepSeek-V4.1-Flash-1017-Maya-XS-IQ1_S-00005-of-00005.gguf",
+          "dspark/dspark.bin",
+          "dspark/dspark.json"
+        ]
+      },
+      {
+        "repo": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+        "revision": "1bae0e1088993b9b82de08f59de5be5a34e42170",
+        "files": [
+          "model-00001-of-00048.safetensors",
+          "config.json"
+        ]
+      }
+    ],
+    "glm53": [
+      {
+        "repo": "peasantsmith/GLM-5.3-Maya-GGUF",
+        "revision": "2fb34fe0d9398f33782b6ece7dca1bb798f8b168",
+        "files": [
+          "Maya-XS/GLM-5.3-Maya-XS-00001-of-00004.gguf",
+          "Maya-XS/GLM-5.3-Maya-XS-00002-of-00004.gguf",
+          "Maya-XS/GLM-5.3-Maya-XS-00003-of-00004.gguf",
+          "Maya-XS/GLM-5.3-Maya-XS-00004-of-00004.gguf"
+        ]
+      }
+    ],
+    "glm-flash-m": [
+      {
+        "repo": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
+        "revision": "main",
+        "files": [
+          "Maya-M/GLM-5.3-Flash-Maya-M-IQ2_S-00001-of-00003.gguf",
+          "Maya-M/GLM-5.3-Flash-Maya-M-IQ2_S-00002-of-00003.gguf",
+          "Maya-M/GLM-5.3-Flash-Maya-M-IQ2_S-00003-of-00003.gguf",
+          "vision/mmproj-GLM-5.3-Flash-F16.gguf",
+          "vision/GLM-5.3-Flash-vocab.gguf"
+        ]
+      }
+    ],
+    "glm-flash-l": [
+      {
+        "repo": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
+        "revision": "main",
+        "files": [
+          "Maya-L/GLM-5.3-Flash-Maya-L-IQ3_S-00001-of-00004.gguf",
+          "Maya-L/GLM-5.3-Flash-Maya-L-IQ3_S-00002-of-00004.gguf",
+          "Maya-L/GLM-5.3-Flash-Maya-L-IQ3_S-00003-of-00004.gguf",
+          "Maya-L/GLM-5.3-Flash-Maya-L-IQ3_S-00004-of-00004.gguf",
+          "vision/mmproj-GLM-5.3-Flash-F16.gguf",
+          "vision/GLM-5.3-Flash-vocab.gguf"
+        ]
+      }
+    ],
+    "glm-flash-derisked": [
+      {
+        "repo": "peasantsmith/GLM-5.3-Flash-Maya-M-Derisked-IQ2_S-GGUF",
+        "revision": "main",
+        "files": [
+          "GLM-5.3-Flash-Maya-M-Derisked-IQ2_S-00001-of-00003.gguf",
+          "GLM-5.3-Flash-Maya-M-Derisked-IQ2_S-00002-of-00003.gguf",
+          "GLM-5.3-Flash-Maya-M-Derisked-IQ2_S-00003-of-00003.gguf"
+        ]
+      },
+      {
+        "repo": "peasantsmith/GLM-5.3-Flash-Maya-GGUF",
+        "revision": "main",
+        "files": [
+          "vision/mmproj-GLM-5.3-Flash-F16.gguf",
+          "vision/GLM-5.3-Flash-vocab.gguf"
+        ]
+      }
+    ],
+    "minimax-m31": [
+      {
+        "repo": "peasantsmith/MiniMax-M3.1-Flash-Maya-GGUF",
+        "revision": "9d256f59f1abe27216511c82e3a8bbe4bd0930d0",
+        "files": [
+          "Maya-S/MiniMax-M3.1-Flash-Maya-S-IQ2_XXS-00001-of-00003.gguf",
+          "Maya-S/MiniMax-M3.1-Flash-Maya-S-IQ2_XXS-00002-of-00003.gguf",
+          "Maya-S/MiniMax-M3.1-Flash-Maya-S-IQ2_XXS-00003-of-00003.gguf",
+          "Maya-S/MiniMax-M3.1-Flash-Maya-S-maya-indexers.bin"
+        ]
+      },
+      {
+        "repo": "Mia-AiLab/MiniMax-M3.1-Flash-EXL3-EAQ-v1-3.5-bpw",
+        "revision": "fe796c40546d8b28340c5ed85b892e181ee21dec",
+        "files": [
+          "config.json",
+          "preprocessor_config.json",
+          "model-vision-00001-of-00001.safetensors",
+          "dspark/added_tokens.json",
+          "dspark/chat_template.jinja",
+          "dspark/config.json",
+          "dspark/merges.txt",
+          "dspark/model-dspark-00001.safetensors",
+          "dspark/model.safetensors.index.json",
+          "dspark/special_tokens_map.json",
+          "dspark/tokenizer.json",
+          "dspark/tokenizer_config.json",
+          "dspark/vocab.json"
+        ]
+      }
+    ],
+    "minimax-m31-xs": [
+      {
+        "repo": "peasantsmith/MiniMax-M3.1-Flash-Maya-GGUF",
+        "revision": "9d256f59f1abe27216511c82e3a8bbe4bd0930d0",
+        "files": [
+          "Maya-XS/MiniMax-M3.1-Flash-Maya-XS-IQ1_S-00001-of-00002.gguf",
+          "Maya-XS/MiniMax-M3.1-Flash-Maya-XS-IQ1_S-00002-of-00002.gguf",
+          "Maya-XS/MiniMax-M3.1-Flash-Maya-XS-maya-indexers.bin"
+        ]
+      },
+      {
+        "repo": "Mia-AiLab/MiniMax-M3.1-Flash-EXL3-EAQ-v1-3.5-bpw",
+        "revision": "fe796c40546d8b28340c5ed85b892e181ee21dec",
+        "files": [
+          "config.json",
+          "preprocessor_config.json",
+          "model-vision-00001-of-00001.safetensors",
+          "dspark/added_tokens.json",
+          "dspark/chat_template.jinja",
+          "dspark/config.json",
+          "dspark/merges.txt",
+          "dspark/model-dspark-00001.safetensors",
+          "dspark/model.safetensors.index.json",
+          "dspark/special_tokens_map.json",
+          "dspark/tokenizer.json",
+          "dspark/tokenizer_config.json",
+          "dspark/vocab.json"
+        ]
+      }
+    ],
+    "inkling2-mini": [
+      {
+        "repo": "peasantsmith/Inkling-2-Mini-Maya-GGUF",
+        "revision": "f5bef914e8098c2f9920f59050c80ea3f17a54a4",
+        "files": [
+          "Maya-L/Inkling-2-Mini-Maya-L-NVFP4.gguf"
+        ]
+      },
+      {
+        "repo": "peasantsmith/Inkling-2-Mini-Maya-GGUF",
+        "revision": "7ab64bac7090c9f77df551ac0fac98119494a2a5",
+        "files": [
+          "vision/mmproj-Inkling-2-Mini-BF16.gguf"
+        ]
+      },
+      {
+        "repo": "peasantsmith/Inkling-2-Mini-Maya-GGUF",
+        "revision": "37027719327de5f574684b525ad88fe50c4ff222",
+        "files": [
+          "drafter/dspark-Inkling-2-Mini-Q8_0.gguf"
+        ]
+      }
+    ],
+    "inkling2-small": [
+      {
+        "repo": "peasantsmith/Inkling-2-Small-GGUF",
+        "revision": "929dc580eef5d7bbf32c53bcbce1c2280813f3c7",
+        "files": [
+          "Inkling-2-Small-IQ2_XXS-mix-00001-of-00004.gguf",
+          "Inkling-2-Small-IQ2_XXS-mix-00002-of-00004.gguf",
+          "Inkling-2-Small-IQ2_XXS-mix-00003-of-00004.gguf",
+          "Inkling-2-Small-IQ2_XXS-mix-00004-of-00004.gguf",
+          "mmproj-Inkling-2-Small-F16.gguf",
+          "Inkling-2-Small-MTP-BF16.gguf"
+        ]
+      }
+    ],
+    "cyber-frost": [
+      {
+        "repo": "peasantsmith/CYBER-FROST-3.8-PS-GUFF",
+        "revision": "32867bb9e228afac427c136dd657b34b7c3f0e86",
+        "files": [
+          "CYBER-FROST-3.8-PS-GUFF-Q5_K_M.gguf"
+        ]
+      },
+      {
+        "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+        "revision": "766911a6b7369840a91dbcd95f9f997acaab6cd6",
+        "files": [
+          "mmproj-F16.gguf"
+        ]
+      }
+    ],
+    "ling-air": [
+      {
+        "repo": "peasantsmith/Ling-3.2-air-Maya-GGUF",
+        "revision": "eb1c04217e13453bf509f2c62d6688eb1757d844",
+        "files": [
+          "Ling-3.2-air-Maya-L-IQ3_S-00001-of-00002.gguf",
+          "Ling-3.2-air-Maya-L-IQ3_S-00002-of-00002.gguf",
+          "vision/Ling-3.2-air-mmproj-BF16.gguf"
+        ]
+      }
+    ],
+    "hy4-flash": [
+      {
+        "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+        "revision": "9d73294d20e1119d03d00ea81d1d352bfbe61ff4",
+        "files": [
+          "Maya-L/Hy4-Flash-Maya-L-IQ4_XS-00001-of-00002.gguf",
+          "Maya-XS/mmproj-Hy4-Flash-Maya-XS.gguf",
+          "Maya-XS/Hy4-Flash-Maya-XS-IQ2_XXS-00002-of-00002.gguf"
+        ]
+      },
+      {
+        "repo": "peasantsmith/Hy4-Flash-Maya-GGUF",
+        "revision": "8027c703f9b49924e610d900edf8bdba2d82d12a",
+        "files": [
+          "mtp/Hy4-Flash-mtp-BF16.gguf_file"
+        ]
+      }
+    ],
+    "glm-flash-spark": [
+      {
+        "repo": "0xSero/GLM-5.3-Flash-EXL3-Spark",
+        "revision": "2726c32b5364943da6370fe48baca745e58e448d",
+        "files": [
+          "chat_template.jinja",
+          "config.json",
+          "generation_config.json",
+          "model-00001-of-00012.safetensors",
+          "model-00002-of-00012.safetensors",
+          "model-00003-of-00012.safetensors",
+          "model-00004-of-00012.safetensors",
+          "model-00005-of-00012.safetensors",
+          "model-00006-of-00012.safetensors",
+          "model-00007-of-00012.safetensors",
+          "model-00008-of-00012.safetensors",
+          "model-00009-of-00012.safetensors",
+          "model-00010-of-00012.safetensors",
+          "model-00011-of-00012.safetensors",
+          "model-00012-of-00012.safetensors",
+          "model.safetensors.index.json",
+          "processor_config.json",
+          "quantization_config.json",
+          "tokenizer.json",
+          "tokenizer_config.json"
+        ]
+      }
+    ]
+  }
+}
