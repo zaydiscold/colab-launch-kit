@@ -182,6 +182,14 @@ def colab(*args: str, check: bool = True, capture: bool = False) -> subprocess.C
     return run([COLAB, *args], check=check, capture_output=capture, timeout=90)
 
 
+def check_ssh_version():
+    output = colab("version", capture=True).stdout
+    match = re.search(r"^Version:\s*(\d+)\.(\d+)\.(\d+)\b", output, re.M)
+    if not match or tuple(map(int, match.groups())) < (0, 8, 1):
+        raise RuntimeError("The SSH path needs Colab CLI 0.8.1 or later. "
+                           "Run: uv tool install --force google-colab-cli==0.8.1")
+
+
 def ensure_key() -> None:
     if not KEY.exists():
         KEY.parent.mkdir(mode=0o700, exist_ok=True)
@@ -361,9 +369,14 @@ def close_tunnel():
         run(["ssh", "-S", str(control), "-O", "exit", "root@colab"], capture_output=True)
 
 
+SMOKE = "connection-test"
+SMOKE_PORT = 8090
+
+
 def open_tunnel(lease):
     close_tunnel()
-    local, remote = lease["port"], BY_KEY[lease["model"]].port
+    local = lease["port"]
+    remote = SMOKE_PORT if lease["model"] == SMOKE else BY_KEY[lease["model"]].port
     run([*ssh_base(lease["session"])[:-1], "-M", "-S", str(STATE / "ssh.sock"), "-fNT",
          "-L", f"127.0.0.1:{local}:127.0.0.1:{remote}", "root@colab"], check=True)
 
@@ -387,9 +400,29 @@ MAYA_API_IDS = {
 }
 
 
+def verify_tunnel_closed(port):
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=1):
+                pass
+        except ConnectionRefusedError:
+            return
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Local port {port} still accepts connections after closing the tunnel.")
+        time.sleep(0.1)
+
+
 def check_api(lease):
-    model = BY_KEY[lease["model"]]
     base = f"http://127.0.0.1:{lease['port']}"
+    if lease["model"] == SMOKE:
+        url = base + "/health.json"
+        with urllib.request.urlopen(url, timeout=5) as response:
+            if response.status != 200 or json.load(response) != {"session": lease["session"]}:
+                raise RuntimeError("Unexpected connection-test response.")
+        print(f"HTTP 200 from {url} • matched remote session {lease['session']}", flush=True)
+        return
+    model = BY_KEY[lease["model"]]
     path = "/system_stats" if model.runner == "comfy" else "/v1/models"
     with urllib.request.urlopen(base + path, timeout=5) as response:
         listing = json.load(response)
@@ -667,6 +700,7 @@ def cmd_up(a) -> int:
         return 1
     with foreground_launch(session) as guard:
         hf_preflight(m, hf_token)
+        check_ssh_version()
         script = remote_script(m, a.context, hf_token)
         ensure_key()
         account = account_id()
@@ -676,7 +710,7 @@ def cmd_up(a) -> int:
         prior_inventory = None
         while True:
             try:
-                return launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline, prior_inventory)
+                return launch_once(a, m.key, gpu, session, base, script, account, guard, retry_deadline, prior_inventory)
             except CapacityRefusal as refusal:
                 if not a.wait_minutes:
                     raise
@@ -694,8 +728,8 @@ def cmd_up(a) -> int:
             delay = min(300, delay * 2)
 
 
-def launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline, prior_inventory):
-    lease = dict(session=session, model=m.key, port=a.port, generation=uuid.uuid4().hex,
+def launch_once(a, model_key, gpu, session, base, script, account, guard, retry_deadline, prior_inventory):
+    lease = dict(session=session, model=model_key, port=a.port, generation=uuid.uuid4().hex,
                  deadline=int(time.time()) + 60 * a.minutes if a.minutes else 0)
     owned = False
     try:
@@ -713,14 +747,18 @@ def launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline
             if any(name == session for name, _ in rows.values()):
                 raise RuntimeError(f"Session {session} already exists. Choose another --session.")
             with socket.socket() as probe:
+                # Allow immediate reuse after a previous tunnel closed. An active listener still conflicts.
+                probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
                 probe.bind(("127.0.0.1", a.port))
+                probe.listen(1)
             if retry_deadline is not None and time.monotonic() >= retry_deadline:
                 raise RuntimeError("Capacity wait expired. No further allocation attempted.")
             save_lease(lease)
             owned = True
             start_timer(lease)
             # One allocation attempt. Colab CLI may retry 503 internally unless disabled.
-            result = run([COLAB, "new", "-s", session, "--gpu", gpu],
+            hardware_args = [] if gpu == "CPU" else ["--gpu", gpu]
+            result = run([COLAB, "new", "-s", session, *hardware_args],
                          env={**os.environ, "COLAB_CLI_ASSIGN_RETRIES": "0", "COLAB_CLI_REQUEST_TIMEOUT": "45"},
                          capture_output=True, timeout=90)
             if result.returncode:
@@ -754,7 +792,7 @@ def launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline
         colab_result = run([COLAB, "ssh", "-s", session, "-i", str(KEY), "--", "bash", "-s"],
                            input=script)
         if colab_result.returncode:
-            raise RuntimeError("Model setup stopped before readiness.")
+            raise RuntimeError("Server setup stopped before readiness. Check the Colab SSH error above.")
         with state_lock():
             if lease["deadline"] and time.time() >= lease["deadline"]:
                 raise RuntimeError("Stop deadline reached during setup.")
@@ -762,6 +800,16 @@ def launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline
                 raise RuntimeError("The session ended during setup.")
             open_tunnel(lease)
             check_api(lease)
+            if model_key == SMOKE:
+                close_tunnel()
+                verify_tunnel_closed(lease["port"])
+                print("Local port closed. Reopening SSH tunnel to the same server...", flush=True)
+                open_tunnel(lease)
+                check_api(lease)
+                stop_lease(lease)
+                verify_tunnel_closed(lease["port"])
+                print("Local port closed. Colab confirmed the test assignment was released.", flush=True)
+                return 0
         print(f"Ready on {base}. Stop the session with ./colab-launch down.")
         return 0
     except (KeyboardInterrupt, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
@@ -772,7 +820,7 @@ def launch_once(a, m, gpu, session, base, script, account, guard, retry_deadline
                     try:
                         stop_lease(current)
                     except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
-                        raise RuntimeError(f"GPU shutdown unconfirmed. The recovery record is intact. Run ./colab-launch down. {exc}") from exc
+                        raise RuntimeError(f"Runtime shutdown unconfirmed. The recovery record is intact. Run ./colab-launch down. {exc}") from exc
         raise
 
 
@@ -891,8 +939,32 @@ def cmd_log(a):
     session = a.session or (lease and lease["session"])
     if not session or not any(name == session for name, _ in assignments().values()):
         raise RuntimeError("No active session to read.")
-    log = "/content/maya-server.log" if lease and BY_KEY[lease["model"]].runner == "superalesha" else "/content/colab-launch.log"
+    log = "/content/maya-server.log" if lease and lease["model"] == "glm-flash-uncensored" else "/content/colab-launch.log"
     return colab("ssh", "-s", session, "-i", str(KEY), "--", "tail", "-n", "40", log, check=False).returncode
+
+
+def cmd_smoke(a):
+    if not 1 <= a.port <= 65535:
+        raise ValueError("Choose a local port between 1 and 65535.")
+    session = "smoke-" + uuid.uuid4().hex[:12]
+    payload = shlex.quote(json.dumps({"session": session}))
+    script = textwrap.dedent(f"""\
+        set -eu
+        directory=$(mktemp -d)
+        printf '%s\\n' {payload} > "$directory/health.json"
+        nohup python3 -m http.server {SMOKE_PORT} --bind 127.0.0.1 --directory "$directory" > /content/colab-launch.log 2>&1 < /dev/null &
+        for attempt in $(seq 1 20); do
+          if curl -fsS http://127.0.0.1:{SMOKE_PORT}/health.json >/dev/null 2>&1; then exit 0; fi
+          sleep 1
+        done
+        exit 1
+        """)
+    print(f"Starting Colab CPU session {session} with a five-minute stop timer.", flush=True)
+    with foreground_launch(session) as guard:
+        check_ssh_version()
+        ensure_key()
+        return launch_once(a, SMOKE, "CPU", session, f"http://127.0.0.1:{a.port}", script,
+                           account_id(), guard, None, None)
 
 
 def cmd_check(args):
@@ -925,6 +997,9 @@ def cmd_tips(args):
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="colab-launch", description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("smoke", help="start a CPU web server, verify two tunnel connections and stop")
+    s.add_argument("--port", type=int, default=18100, help="local loopback port (default: 18100)")
+    s.set_defaults(minutes=5)
     sub.add_parser("tips", help="read practical GPU and TPU experiments")
     s = sub.add_parser("check", help="check preset files and access without renting")
     s.add_argument("model", choices=list(BY_KEY))
@@ -941,13 +1016,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--session")
     s.add_argument("--yes", action="store_true", help="do not ask before renting the GPU")
     s.add_argument("--dry-run", action="store_true", help="print the plan and the VM script, spend nothing")
-    for name in ("down", "log"):
-        s = sub.add_parser(name)
+    for name, help_text in (("down", "stop the tracked runtime or cancel its pending launch"),
+                            ("log", "read recent server output")):
+        s = sub.add_parser(name, help=help_text)
         s.add_argument("--session")
-    sub.add_parser("status")
-    sub.add_parser("tunnel")
+    sub.add_parser("status", help="show the balance, inventory and local stop timer")
+    sub.add_parser("tunnel", help="reconnect to the tracked server over SSH")
     a = p.parse_args(argv)
-    return {"check": cmd_check, "tips": cmd_tips, "models": cmd_models, "hours": cmd_hours, "up": cmd_up, "down": cmd_down, "status": cmd_status,
+    return {"smoke": cmd_smoke, "check": cmd_check, "tips": cmd_tips, "models": cmd_models, "hours": cmd_hours, "up": cmd_up, "down": cmd_down, "status": cmd_status,
             "tunnel": cmd_tunnel, "log": cmd_log}[a.cmd](a)
 
 
@@ -955,7 +1031,7 @@ if __name__ == "__main__":
     try:
         if len(sys.argv) == 3 and sys.argv[1] == "_expire":
             sys.exit(expire(sys.argv[2]))
-        if sys.argv[1:2] == ["up"]:
+        if sys.argv[1:2] in (["up"], ["smoke"]):
             signal.signal(signal.SIGTERM, signal.default_int_handler)
         sys.exit(main())
     except (ValueError, KeyError, OSError, RuntimeError, subprocess.SubprocessError) as error:

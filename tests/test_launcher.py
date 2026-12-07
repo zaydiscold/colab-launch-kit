@@ -89,6 +89,9 @@ class Lifecycle(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        with launcher.socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            self.port = sock.getsockname()[1]
         self.state = self.root / "state"
         self.events = self.root / "events"
         self.inventory = self.root / "inventory"
@@ -101,7 +104,9 @@ root = Path(__file__).parent
 inventory = root / "inventory"
 with (root / "events").open("a") as f:
     print(*args, file=f)
-if args[0] == "whoami":
+if args[0] == "version":
+    print("Version: " + ((root / "version").read_text() if (root / "version").exists() else "0.8.1"))
+elif args[0] == "whoami":
     print("Email: " + ((root / "account").read_text() if (root / "account").exists() else "test@example.org"))
 elif args[0] == "sessions":
     print(inventory.read_text() if inventory.exists() else "[colab] No active sessions found on server.")
@@ -109,7 +114,8 @@ elif args[0] == "new":
     if (root / "busy").exists():
         print("Service Unavailable", file=sys.stderr)
         sys.exit(1)
-    inventory.write_text(f"[{args[2]}] unique-ep | Hardware: {args[4]} | Shape: STANDARD")
+    hw = args[4] if len(args) > 4 else "CPU"
+    inventory.write_text(f"[{args[2]}] unique-ep | Hardware: {hw} | Shape: STANDARD")
 elif args[0] == "ssh":
     (root / "script").write_text(sys.stdin.read())
     sys.exit(int((root / "ssh-exit").read_text()) if (root / "ssh-exit").exists() else 0)
@@ -120,7 +126,7 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
         for name, value in [("STATE", self.state), ("COLAB", str(fake))]:
             self.enter_patch(patch.object(launcher, name, value))
         self.real_check = launcher.check_api
-        for name in ("hf_preflight", "ensure_key", "start_timer", "open_tunnel", "check_api"):
+        for name in ("hf_preflight", "ensure_key", "start_timer", "open_tunnel", "check_api", "verify_tunnel_closed"):
             self.enter_patch(patch.object(launcher, name))
         self.enter_patch(patch("sys.stdout", new_callable=io.StringIO))
 
@@ -129,7 +135,7 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
         return target.start()
 
     def start(self, *args):
-        return launcher.main(["up", "glm-flash-uncensored", "--yes", *args])
+        return launcher.main(["up", "glm-flash-uncensored", "--yes", "--port", str(self.port), *args])
 
     def test_update_notice_before_empty_or_active_inventory(self):
         banner = ("[colab] A new version of Colab CLI is available: 0.8.1 (current: 0.8.0)\n"
@@ -144,9 +150,9 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
             launcher.assignments()
 
     def test_launch_uses_named_gpu_and_pinned_payload_then_confirms_stop(self):
-        self.assertEqual(self.start("--session", "test-run", "--context", "262144", "--port", "19101"), 0)
+        self.assertEqual(self.start("--session", "test-run", "--context", "262144", "--port", str(self.port)), 0)
         lease = launcher.read_lease()
-        self.assertEqual((lease["session"], lease["port"], lease["endpoint"]), ("test-run", 19101, "unique-ep"))
+        self.assertEqual((lease["session"], lease["port"], lease["endpoint"]), ("test-run", self.port, "unique-ep"))
         payload = (self.root / "script").read_text()
         self.assertIn("262144 0.95 2.51", payload)
         self.assertIn("d6eb7f518c1a183f09bc677c1864b5a888625e27", payload)
@@ -154,6 +160,47 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
         self.assertIn("--port 8090", payload)
         self.assertIn("new -s test-run --gpu G4", self.events.read_text())
         self.assertEqual(launcher.main(["down"]), 0)
+        self.assertFalse(self.inventory.exists())
+        self.assertIsNone(launcher.read_lease())
+
+    def test_old_cli_stops_before_allocation(self):
+        (self.root / "version").write_text("0.8.0")
+        with self.assertRaisesRegex(RuntimeError, "0.8.1"):
+            launcher.main(["smoke", "--port", str(self.port)])
+        self.assertNotIn("new -s", self.events.read_text())
+        self.assertIsNone(launcher.read_lease())
+
+    def test_existing_listener_blocks_smoke_before_allocation(self):
+        with launcher.socket.socket() as listener:
+            listener.setsockopt(launcher.socket.SOL_SOCKET, launcher.socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", self.port))
+            listener.listen(1)
+            with self.assertRaises(OSError):
+                launcher.main(["smoke", "--port", str(self.port)])
+        self.assertNotIn("new -s", self.events.read_text())
+
+    def test_smoke_rejects_health_from_a_different_session(self):
+        lease = {"model": launcher.SMOKE, "session": "expected", "port": 18100}
+        response = io.BytesIO(b'{"session":"different"}')
+        response.status = 200
+        with patch.object(launcher.urllib.request, "urlopen", return_value=response):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected connection-test response"):
+                self.real_check(lease)
+
+    def test_smoke_starts_cpu_reconnects_and_stops(self):
+        self.assertEqual(launcher.main(["smoke", "--port", str(self.port)]), 0)
+        events = self.events.read_text()
+        self.assertRegex(events, r"new -s smoke-[0-9a-f]+\n")
+        self.assertIn("stop -s smoke-", events)
+        self.assertEqual(launcher.open_tunnel.call_count, 2)
+        self.assertEqual(launcher.check_api.call_count, 2)
+        self.assertEqual(launcher.verify_tunnel_closed.call_count, 2)
+        self.assertIsNone(launcher.read_lease())
+
+    def test_smoke_reconnect_error_releases_assignment(self):
+        launcher.check_api.side_effect = [None, RuntimeError("Unexpected connection-test response.")]
+        with self.assertRaisesRegex(RuntimeError, "Unexpected connection-test"):
+            launcher.main(["smoke", "--port", str(self.port)])
         self.assertFalse(self.inventory.exists())
         self.assertIsNone(launcher.read_lease())
 
@@ -169,7 +216,7 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
 
     def test_failed_setup_releases_gpu(self):
         (self.root / "ssh-exit").write_text("42")
-        with self.assertRaisesRegex(RuntimeError, "Model setup"):
+        with self.assertRaisesRegex(RuntimeError, "Server setup"):
             self.start()
         self.assertIn("stop -s glm53", self.events.read_text())
         self.assertFalse(self.inventory.exists())

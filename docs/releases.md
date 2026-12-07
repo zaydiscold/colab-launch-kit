@@ -1,5 +1,26 @@
 # Colab Launch Kit release notes
 
+## Live connection test
+
+On December 7, 2026 the CPU allocation succeeded with Colab CLI 0.8.0, but the SSH handshake returned HTTP 403. The launcher released that assignment. Google's 0.8.1 update fixes this handshake, and the launcher now checks the CLI version before allocating. [Official SSH fix](https://github.com/googlecolab/google-colab-cli/pull/325)
+
+To reproduce, install the pinned CLI in the README and run `./colab-launch smoke`. It starts a loopback-only HTTP server on a fresh CPU runtime, checks its session-specific response from the client, closes the forward, verifies the local port closed, opens a new forward and checks the response again. A five-minute client timer covers the test. The normal success path stops the runtime immediately. Follow with `colab sessions` and `colab usage`. This tests the same allocation, SSH and shutdown paths used by the model presets. It downloads no weights and measures no inference speed.
+
+```text
+Starting Colab CPU session smoke-b922690b769d with a five-minute stop timer.
+HTTP 200 from http://127.0.0.1:18100/health.json • matched remote session smoke-b922690b769d
+Local port closed. Reopening SSH tunnel to the same server...
+HTTP 200 from http://127.0.0.1:18100/health.json • matched remote session smoke-b922690b769d
+[colab] Stopping session 'smoke-b922690b769d'...
+[colab] Session terminated.
+Local port closed. Colab confirmed the test assignment was released.
+[colab] No active sessions found on server.
+Usage rate: 0.00/hr
+Active assignments: 0
+```
+
+[Shareable image from this run](connection-test.png)
+
 ## GLM Flash profile
 
 Run `./colab-launch up glm-flash-uncensored`. By default it makes one allocation attempt on a G4. The engine is Project Maya v1.1.74. The model is GLM-5.3-Flash, 321B total parameters with 18B active per token. MikeRoz's EXL3 2.51 bits-per-weight, head-6 quant is 98.123 GiB across the repository. The separate 665 MiB DFlash2 Q4_K_M file is the speculative decoding model. The preset uses 131,072 tokens of context, k8v4 cache and a 0.95 speculative threshold. The regular FP8 model, the 3.05/4.05 variants and @0xSero's Spark build are distinct downloads. [Quant card](https://huggingface.co/MikeRoz/GLM-5.3-Flash-Uncensored-2.51bpw-h6-exl3) · [Benchmark and configuration](https://github.com/alesha-pro/tools/tree/f097202af13ba588b4b2decc556a39de8e8e8dd0/colab-g4-glm53)

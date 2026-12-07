@@ -14,7 +14,7 @@ class CapacityQueue(unittest.TestCase):
 
     def launch(self, minutes=3):
         return self.launcher.main(["up", "glm-flash-uncensored", "--yes", "--wait-minutes", str(minutes),
-                             "--port", "19388"])
+                             "--port", str(self.port)])
 
     def simulate(self, replies, after_sleep=None):
         original = self.launcher.run

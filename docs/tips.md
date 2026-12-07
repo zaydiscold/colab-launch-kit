@@ -8,7 +8,7 @@ Firworks switched to an A100 and reduced batch size after waiting for a G4 or H1
 
 ## Give a TPU a job you can measure
 
-Bennett Buhner suggested trying TPUs in the Colab thread. The kit’s CUDA model launchers target NVIDIA hardware. A standalone JAX calculation gives you a small, independent TPU experiment. Inspect `colab run --help` for TPU variants offered by your CLI. A listed variant still needs a successful allocation. [TPU reply](https://x.com/BennettBuhner/status/2129872260626612293) · [Colab CLI](https://github.com/googlecolab/colab-cli) · [Google TPU performance guide](https://docs.cloud.google.com/tpu/docs/performance-guide)
+Bennett Buhner suggested trying TPUs in the Colab thread. The kit’s CUDA model launchers target NVIDIA hardware. A standalone JAX calculation gives you a small, independent TPU experiment. Inspect `colab run --help` for TPU variants offered by your CLI. A listed variant still needs a successful allocation. [TPU reply](https://x.com/BennettBuhner/status/2129872260626612293) · [Colab CLI](https://github.com/googlecolab/google-colab-cli) · [Google TPU performance guide](https://docs.cloud.google.com/tpu/docs/performance-guide)
 
 **Try this.** In a TPU notebook, run the cell below. It compares two batch sizes on the same device. The warm-up compiles each shape. Waiting for each result makes the timer include execution. Compare matrices per second and stop the notebook when finished. These toy measurements describe this operation on the assigned device. [JAX benchmarking guide](https://docs.jax.dev/en/latest/benchmarking.html)
 
