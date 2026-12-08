@@ -11,7 +11,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-loader = importlib.machinery.SourceFileLoader("launcher", str(ROOT / "colab-launch"))
+loader = importlib.machinery.SourceFileLoader("launcher", str(ROOT / "colab-lodge"))
 spec = importlib.util.spec_from_loader("launcher", loader)
 launcher = importlib.util.module_from_spec(spec)
 sys.modules["launcher"] = launcher  # dataclasses look the module up while the file runs
@@ -111,10 +111,13 @@ elif args[0] == "whoami":
 elif args[0] == "sessions":
     print(inventory.read_text() if inventory.exists() else "[colab] No active sessions found on server.")
 elif args[0] == "new":
-    if (root / "busy").exists():
+    hw = args[4] if len(args) > 4 else "CPU"
+    if (root / f"noent-{hw}").exists():
+        print(f"[colab] Backend rejected accelerator '{hw}'. You may not have quota or entitlement for this accelerator on your account.", file=sys.stderr)
+        sys.exit(1)
+    if (root / "busy").exists() or (root / f"busy-{hw}").exists():
         print("Service Unavailable", file=sys.stderr)
         sys.exit(1)
-    hw = args[4] if len(args) > 4 else "CPU"
     inventory.write_text(f"[{args[2]}] unique-ep | Hardware: {hw} | Shape: STANDARD")
 elif args[0] == "ssh":
     (root / "script").write_text(sys.stdin.read())
@@ -237,6 +240,38 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
         self.assertNotIn("ssh", self.events.read_text())
         self.assertIsNone(launcher.read_lease())
 
+    def test_fallback_takes_the_first_free_gpu_and_asks_a100_for_high_ram(self):
+        (self.root / "busy-G4").touch()
+        self.assertEqual(self.start("--fallback", "A100,H100"), 0)
+        events = self.events.read_text()
+        self.assertIn("new -s glm53 --gpu G4", events)
+        self.assertIn("new -s glm53 --gpu A100 --high-mem", events)
+        self.assertNotIn("--gpu H100", events)
+        self.assertEqual(launcher.read_lease()["endpoint"], "unique-ep")
+        self.assertEqual(launcher.main(["down"]), 0)
+
+    def test_gpu_outside_the_plan_is_skipped_not_fatal(self):
+        for hw in ("G4", "A100"):
+            (self.root / f"busy-{hw}").touch()
+        (self.root / "noent-H100").touch()
+        with self.assertRaisesRegex(RuntimeError, "Capacity wait expired"):
+            self.start("--fallback", "A100,H100")
+        events = self.events.read_text()
+        self.assertEqual(events.count("--gpu H100"), 1)
+        self.assertNotIn("ssh", events)
+        self.assertIsNone(launcher.read_lease())
+
+    def test_only_gpu_outside_the_plan_is_a_clear_hard_stop(self):
+        (self.root / "noent-G4").touch()
+        with self.assertRaisesRegex(RuntimeError, "Backend rejected accelerator"):
+            self.start()
+        self.assertIsNone(launcher.read_lease())
+
+    def test_unknown_fallback_gpu_is_rejected_before_any_request(self):
+        with self.assertRaises(SystemExit):
+            self.start("--fallback", "TPU9")
+        self.assertFalse(self.events.exists())
+
     def test_old_timer_cannot_stop_new_run_and_deadline_stops_only_owned_vm(self):
         self.start()
         lease = launcher.read_lease()
@@ -287,6 +322,73 @@ elif args[0] == "stop" and not (root / "stop-fails").exists():
         self.assertEqual(self.start("--dry-run"), 0)
         self.assertFalse(self.events.exists())
         self.assertFalse(self.state.exists())
+
+    def test_extend_updates_deadline_rotates_generation_and_can_disable(self):
+        self.assertEqual(self.start("--minutes", "30"), 0)
+        before = launcher.read_lease()
+        self.assertEqual(launcher.main(["extend", "45"]), 0)
+        after = launcher.read_lease()
+        self.assertNotEqual(after["generation"], before["generation"])
+        self.assertGreaterEqual(after["deadline"] - before["deadline"], 45 * 60 - 5)
+        self.assertEqual(launcher.start_timer.call_count, 2)
+        self.assertEqual(launcher.main(["extend", "0", "--set"]), 0)
+        disabled = launcher.read_lease()
+        self.assertEqual(disabled["deadline"], 0)
+        self.assertEqual(launcher.start_timer.call_count, 2)
+        self.assertEqual(launcher.main(["down"]), 0)
+        with self.assertRaisesRegex(RuntimeError, "No active kit session"):
+            launcher.main(["extend", "15"])
+
+    def test_log_supports_lines_and_follow(self):
+        self.assertEqual(self.start(), 0)
+        seen = []
+        original_run = launcher.run
+
+        def spy_run(cmd, **kw):
+            if "tail" in cmd:
+                seen.append((cmd, kw))
+                return launcher.subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+            return original_run(cmd, **kw)
+
+        with patch.object(launcher, "run", spy_run):
+            self.assertEqual(launcher.main(["log", "-n", "100", "-f"]), 0)
+            self.assertEqual(launcher.main(["log", "-n", "25"]), 0)
+        self.assertEqual(seen[0][0][-5:], ["tail", "-n", "100", "-f", "/content/maya-server.log"])
+        self.assertNotIn("timeout", seen[0][1])
+        self.assertEqual(seen[1][0][-4:], ["tail", "-n", "25", "/content/maya-server.log"])
+        self.assertEqual(seen[1][1].get("timeout"), 90)
+        self.assertEqual(launcher.main(["down"]), 0)
+
+    def test_chat_discovers_model_and_prints_reply_and_speed(self):
+        self.assertEqual(self.start(), 0)
+        models_resp = io.BytesIO(b'{"data":[{"id":"glm-5.3-flash-uncensored-2.51bpw"}]}')
+        chat_resp = io.BytesIO(b'{"choices":[{"message":{"content":"56"}}],"usage":{"completion_tokens":12}}')
+        err = io.StringIO()
+        with patch.object(launcher.urllib.request, "urlopen", side_effect=[models_resp, chat_resp]), \
+             patch("sys.stderr", err):
+            self.assertEqual(launcher.main(["chat", "what", "is", "7*8?"]), 0)
+        self.assertIn("56", launcher.sys.stdout.getvalue())
+        self.assertIn("glm-5.3-flash-uncensored-2.51bpw", err.getvalue())
+        self.assertIn("tok/s", err.getvalue())
+        self.assertEqual(launcher.main(["down"]), 0)
+
+    def test_status_reports_pending_queue_and_gpu_flag(self):
+        with launcher.foreground_launch("queued-glm"):
+            self.assertEqual(launcher.main(["status"]), 0)
+        self.assertIn("Waiting for capacity: session queued-glm", launcher.sys.stdout.getvalue())
+        self.assertEqual(self.start(), 0)
+        self.assertEqual(launcher.main(["status", "--gpu"]), 0)
+        self.assertIn("ssh -s glm53", self.events.read_text())
+        self.assertEqual(launcher.main(["down"]), 0)
+
+    def test_notify_and_keep_awake_hooks(self):
+        with patch.object(launcher, "send_notification") as notify, \
+             patch.object(launcher, "keep_awake", wraps=launcher.keep_awake) as awake:
+            self.assertEqual(self.start("--notify", "--keep-awake"), 0)
+        awake.assert_called_once_with(True)
+        notify.assert_called_once()
+        self.assertTrue(notify.call_args.args[2])
+        self.assertEqual(launcher.main(["down"]), 0)
 
 
 if __name__ == "__main__":

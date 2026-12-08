@@ -12,11 +12,11 @@ class CapacityQueue(unittest.TestCase):
     enter_patch = test_launcher.Lifecycle.enter_patch
     launcher = test_launcher.launcher
 
-    def launch(self, minutes=3):
-        return self.launcher.main(["up", "glm-flash-uncensored", "--yes", "--wait-minutes", str(minutes),
+    def launch(self, wait=3):
+        return self.launcher.main(["up", "glm-flash-uncensored", "--yes", "--wait-minutes", str(wait),
                              "--port", str(self.port)])
 
-    def simulate(self, replies, after_sleep=None):
+    def simulate(self, replies, after_sleep=None, jitter=1.0):
         original = self.launcher.run
         self.elapsed = 0
         self.attempts = []
@@ -39,6 +39,8 @@ class CapacityQueue(unittest.TestCase):
                 after_sleep()
 
         self.enter_patch(patch.object(self.launcher, "run", run))
+        # Fixed jitter factor keeps the recorded retry times exact.
+        self.enter_patch(patch.object(self.launcher.random, "uniform", lambda low, high: jitter))
         clock = SimpleNamespace(monotonic=lambda: self.elapsed, sleep=sleep, time=self.launcher.time.time)
         self.enter_patch(patch.object(self.launcher, "time", clock))
 
@@ -67,10 +69,29 @@ class CapacityQueue(unittest.TestCase):
         self.launcher.main(["down"])
 
     def test_hard_quota_is_terminal_even_if_capacity_is_mentioned(self):
-        self.simulate(iter(["429 too many requests; service unavailable"]))
+        self.simulate(iter(["403 backend rejected accelerator"]))
         with self.assertRaisesRegex(RuntimeError, "allocation failed"):
             self.launch()
         self.assertEqual(len(self.attempts), 1)
+
+    def test_rate_limit_waits_longer_before_knocking_again(self):
+        self.simulate(iter(["429 Too Many Requests", None]))
+        self.assertEqual(self.launch(5), 0)
+        # A rate limit must burn at least the dedicated backoff instead of the 30s default.
+        self.assertGreaterEqual(self.attempts[1][0], 180)
+        self.launcher.main(["down"])
+
+    def test_rate_limit_is_terminal_without_a_wait_window(self):
+        self.simulate(iter(["429 Too Many Requests"]))
+        with self.assertRaisesRegex(RuntimeError, "rate limit"):
+            self.launch(wait=0)
+        self.assertEqual(len(self.attempts), 1)
+
+    def test_backoff_carries_jitter(self):
+        self.simulate(iter([self.refusal, None]), jitter=1.2)
+        self.assertEqual(self.launch(), 0)
+        self.assertEqual(self.attempts[1][0], 36)
+        self.launcher.main(["down"])
 
     def test_change_in_inventory_while_waiting_stops_queue(self):
         self.simulate(iter(["503 Service Unavailable"]),

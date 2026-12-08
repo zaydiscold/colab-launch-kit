@@ -1,10 +1,20 @@
-# Colab Launch Kit release notes
+# Colab Lodge release notes
+
+The project was renamed from Colab Launch Kit. `colab-lodge` is the current command; the `colab-launch` symlink and the old repository URL both still work.
+
+## GPU fallback and fairer retries
+
+December 8, 2026. G4 capacity was refused on every attempt across two nights, so a wait spent its whole window on one card. `--fallback A100,H100` now tries each named GPU inside the same round and takes the first that allocates: a full G4 costs a second instead of a five-minute nap. A100 requests ask for high RAM, because the large MoE presets keep experts in system memory, and the engine is compiled for the compute capability the VM reports instead of a hard-coded `sm_120`.
+
+Retries are also less rude. The backoff carries 20% jitter so attempts from several machines do not land together, and a 429 widens the wait to three minutes for the rest of the window instead of ending it. Without `--wait-minutes` a 429 is still terminal, because there is no window to spend.
+
+Neither the A100 nor the H100 path has been exercised by an actual allocation yet. A failed setup releases the assignment automatically.
 
 ## Live connection test
 
 On December 7, 2026 the CPU allocation succeeded with Colab CLI 0.8.0, but the SSH handshake returned HTTP 403. The launcher released that assignment. Google's 0.8.1 update fixes this handshake, and the launcher now checks the CLI version before allocating. [Official SSH fix](https://github.com/googlecolab/google-colab-cli/pull/325)
 
-To reproduce, install the pinned CLI in the README and run `./colab-launch smoke`. It starts a loopback-only HTTP server on a fresh CPU runtime, checks its session-specific response from the client, closes the forward, verifies the local port closed, opens a new forward and checks the response again. A five-minute client timer covers the test. The normal success path stops the runtime immediately. Follow with `colab sessions` and `colab usage`. This tests the same allocation, SSH and shutdown paths used by the model presets. It downloads no weights and measures no inference speed.
+To reproduce, install the pinned CLI in the README and run `./colab-lodge smoke`. It starts a loopback-only HTTP server on a fresh CPU runtime, checks its session-specific response from the client, closes the forward, verifies the local port closed, opens a new forward and checks the response again. A five-minute client timer covers the test. The normal success path stops the runtime immediately. Follow with `colab sessions` and `colab usage`. This tests the same allocation, SSH and shutdown paths used by the model presets. It downloads no weights and measures no inference speed.
 
 ```text
 Starting Colab CPU session smoke-b922690b769d with a five-minute stop timer.
@@ -23,7 +33,7 @@ Active assignments: 0
 
 ## GLM Flash profile
 
-Run `./colab-launch up glm-flash-uncensored`. By default it makes one allocation attempt on a G4. The engine is Project Maya v1.1.74. The model is GLM-5.3-Flash, 321B total parameters with 18B active per token. MikeRoz's EXL3 2.51 bits-per-weight, head-6 quant is 98.123 GiB across the repository. The separate 665 MiB DFlash2 Q4_K_M file is the speculative decoding model. The preset uses 131,072 tokens of context, k8v4 cache and a 0.95 speculative threshold. The regular FP8 model, the 3.05/4.05 variants and @0xSero's Spark build are distinct downloads. [Quant card](https://huggingface.co/MikeRoz/GLM-5.3-Flash-Uncensored-2.51bpw-h6-exl3) · [Benchmark and configuration](https://github.com/alesha-pro/tools/tree/f097202af13ba588b4b2decc556a39de8e8e8dd0/colab-g4-glm53)
+Run `./colab-lodge up glm-flash-uncensored`. By default it makes one allocation attempt on a G4. The engine is Project Maya v1.1.74. The model is GLM-5.3-Flash, 321B total parameters with 18B active per token. MikeRoz's EXL3 2.51 bits-per-weight, head-6 quant is 98.123 GiB across the repository. The separate 665 MiB DFlash2 Q4_K_M file is the speculative decoding model. The preset uses 131,072 tokens of context, k8v4 cache and a 0.95 speculative threshold. The regular FP8 model, the 3.05/4.05 variants and @0xSero's Spark build are distinct downloads. [Quant card](https://huggingface.co/MikeRoz/GLM-5.3-Flash-Uncensored-2.51bpw-h6-exl3) · [Benchmark and configuration](https://github.com/alesha-pro/tools/tree/f097202af13ba588b4b2decc556a39de8e8e8dd0/colab-g4-glm53)
 
 The upstream author measured 102.3 generated tokens/s on a Colab G4 with this configuration and reported 10–12 minutes for a cold start. At their observed rate of 10.05 CU/hour, 30 minutes including setup costs about 5.03 CU. Check the live rate after allocation. Record the actual hardware, time to first answer, generated tokens/s, a sample completion, starting and ending balances and confirmation that the assignment ended. Keep the host awake and connected through shutdown. The local timer cannot contact Google during sleep or a network outage.
 
@@ -49,7 +59,7 @@ Merge the following entry into the existing configuration of CLIProxyAPI **v8.0.
 ```yaml
 api-keys:
   openai-compatibility:
-    - name: colab-launch
+    - name: colab-lodge
       base-url: http://127.0.0.1:28100/v1
       keys:
         - api-key: sk-local
@@ -70,7 +80,7 @@ Use the alias from T3's Claude driver through its proxy wrapper. Verify the alia
 
 ## Review evidence · November 30, 2026
 
-- The original `./colab-launch up glm-flash-uncensored --dry-run` raised `ValueError: superalesha`. The original unit test explicitly skipped that preset. The kit now ships the remote provisioning portion of the upstream launcher with its license. Run `./colab-launch up glm-flash-uncensored --dry-run` to inspect it locally.
+- The original `./colab-lodge up glm-flash-uncensored --dry-run` raised `ValueError: superalesha`. The original unit test explicitly skipped that preset. The kit now ships the remote provisioning portion of the upstream launcher with its license. Run `./colab-lodge up glm-flash-uncensored --dry-run` to inspect it locally.
 - Colab CLI 0.8.0 returns exit code zero and a “not found” message for a missing named session. Its default named SSH proxy can create a CPU session when the name is missing. The kit checks the server assignment list and the allocated GPU before provisioning. SSH uses the existing-session command mode. The local controller records the account, assignment and stop deadline before opening the tunnel. Failed shutdown checks retain the recovery record.
 - The earlier scratch launcher only killed the inference process in its timer. Its live path also omitted the advertised local forward. The canonical launcher calls `colab stop` and checks Google's assignment list. The GLM preset uses VM port 8090 and validates the expected model through the local tunnel.
 - Reproduce the offline lifecycle checks with `python3 -m unittest discover -s tests -v`. The fake Colab CLI covers successful allocation, busy capacity, setup failure, failed shutdown, expired timers, account changes and a session name reused for a different assignment.
@@ -90,6 +100,6 @@ colab sessions
 colab usage
 ```
 
-To repeat the G4 test, run `./colab-launch up glm-flash-uncensored --minutes 30` from an awake, connected host. Once ready, obtain a completion from the local endpoint, then run `./colab-launch down` and record Google's assignment count and balance. G4 throughput, cold-start time and GLM tool use on this account still need that test.
+To repeat the G4 test, run `./colab-lodge up glm-flash-uncensored --minutes 30` from an awake, connected host. Once ready, obtain a completion from the local endpoint, then run `./colab-lodge down` and record Google's assignment count and balance. G4 throughput, cold-start time and GLM tool use on this account still need that test.
 
 A second temporary CPU runtime exercised the launcher's actual SSH port-forward. We served a small JSON fixture over VM loopback port 8090, opened the kit tunnel, and read the exact fixture ID back from the Mac's local `/v1/models` route. We closed the tunnel and stopped the runtime. Google again reported no active sessions, 0.00 CU/hour and 200.00 CU. This verifies the real Colab transport independently of GLM.

@@ -1,7 +1,9 @@
 import io
 import json
+import tempfile
 import unittest
 import urllib.error
+from pathlib import Path
 from unittest.mock import patch
 
 from test_launcher import ROOT, launcher
@@ -10,6 +12,8 @@ from test_launcher import ROOT, launcher
 class HuggingFacePreflight(unittest.TestCase):
     def setUp(self):
         self.model = launcher.BY_KEY["qwen38-27b"]
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(launcher, "STATE", Path(directory) / "state"))
         self.open = self.enterContext(patch("urllib.request.build_opener")).return_value.open
 
     def metadata(self, **updates):

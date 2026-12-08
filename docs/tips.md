@@ -33,7 +33,7 @@ for batch in (1, 8):
 
 Sero shared a small sand-surfing game made with Qwen4. A later recipe post used a different hardware arrangement with the lookup table on a Mac mini. When comparing runs, record the model revision, hardware, context and where the lookup table lived. The kit’s Qwen4 preset uses its own pinned text-serving recipe. [Game example](https://x.com/0xSero/status/2129258365583020169) · [Hardware example](https://x.com/0xSero/status/2129601199758545191) · [Kit recipe](sero-qwen4.md)
 
-**Try this.** Sketch a one-button game where the player keeps a paper plane airborne through three wind zones. Ask the model for a single HTML file, save it locally and play it twice. Check that restart resets the score and that the space bar works after the first crash. Time the complete playable result, including fixes. The saved game stays playable after `./colab-launch down`.
+**Try this.** Sketch a one-button game where the player keeps a paper plane airborne through three wind zones. Ask the model for a single HTML file, save it locally and play it twice. Check that restart resets the score and that the space bar works after the first crash. Time the complete playable result, including fixes. The saved game stays playable after `./colab-lodge down`.
 
 ## Turn a desk tap into a playback control
 

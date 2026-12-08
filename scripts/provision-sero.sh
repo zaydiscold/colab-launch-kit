@@ -19,4 +19,4 @@ export EXL3_EMBED_DEVICE=1 EXL3_PIECEWISE=1 EXL3_PIECEWISE_MAX_B=4 EXL3_MOE_SH_S
 export EXL3_MOE_SHGATE_PRE=1 EXL3_MTP_MERGE=1 EXL3_MTP_GRAPH=1 EXL3_GDN_REWIND_DEFER=1 EXL3_NGRAM_DEVICE=1
 export EXL3_VERIFY_ASYNC=1 EXL3_GR_FUSED_MAX_R=64 EXL3_ROUTER_PF=8
 nohup python3 -u "$model_dir/runtime/serve.py" -m "$model_dir" -ngr -mtp -ndt 2 -cs "$context" \
-  --host 127.0.0.1 --port "$port" --served-model-name qwen4-35b-a3b > /content/colab-launch.log 2>&1 < /dev/null &
+  --host 127.0.0.1 --port "$port" --served-model-name qwen4-35b-a3b > /content/colab-lodge.log 2>&1 < /dev/null &

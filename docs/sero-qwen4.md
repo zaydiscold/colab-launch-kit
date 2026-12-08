@@ -2,7 +2,7 @@
 
 ## E3-NE6 for a local text API
 
-Preview the launch with `./colab-launch up qwen4-e3-ne6 --dry-run`. To request a G4 and start the model with a local stop timer, use `./colab-launch up qwen4-e3-ne6 --minutes 60`. The timer includes the CUDA build, model download and loading time. Once ready, use `http://127.0.0.1:18100/v1` and model ID `qwen4-35b-a3b`. Use `./colab-launch down` to stop early.
+Preview the launch with `./colab-lodge up qwen4-e3-ne6 --dry-run`. To request a G4 and start the model with a local stop timer, use `./colab-lodge up qwen4-e3-ne6 --minutes 60`. The timer includes the CUDA build, model download and loading time. Once ready, use `http://127.0.0.1:18100/v1` and model ID `qwen4-35b-a3b`. Use `./colab-lodge down` to stop early.
 
 The preset uses the publisher’s server and MTP decoding recipe. It defaults to a 32,768-token cache. The publisher measured retrieval out to 250,122 tokens with a 262,144-token cache and reports 265.4 tokens/s for one stream on a desktop RTX PRO 6000 Blackwell Max-Q. Colab G4 startup, memory use, speed, long context and tool calling still need a live run. The upstream text server exposes chat completions, streamed replies and tool calls. Vision requires separate validation. [Pinned E3-NE6 model card](https://huggingface.co/0xSero/Qwen4-35B-A3B-EXL3-E3-NE6/blob/f7d06ce8c32d81d5bb330da16f5e53783a192147/README.md) · [Server source](https://huggingface.co/0xSero/Qwen4-35B-A3B-EXL3-E3-NE6/blob/f7d06ce8c32d81d5bb330da16f5e53783a192147/runtime/serve.py) · [Pinned runtime](https://github.com/sybil-solutions/exllamav3/tree/ecab0d737981d6c10adabde9a2f881a58d4ce81e)
 

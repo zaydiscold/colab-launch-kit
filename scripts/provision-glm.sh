@@ -108,7 +108,10 @@ else
   step_ok "Dependencies ready in $(fmt_duration "$LAST_DURATION")"
 fi
 
-step_header 2 "Building Project Maya (CUDA sm_120)"
+# G4 (RTX PRO 6000) is sm_120; A100 is sm_80 and H100 sm_90. Build for the card this VM actually has.
+CUDA_ARCH="$( (nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null || true) | head -n1 | tr -d '. ')"
+[ -n "$CUDA_ARCH" ] || CUDA_ARCH=120
+step_header 2 "Building Project Maya (CUDA sm_${CUDA_ARCH})"
 cd /content
 if [ ! -e /content/project-maya ]; then
   run_with_spinner "Cloning Project Maya..." /content/maya-build.log \
@@ -126,7 +129,7 @@ build_maya() {
   cmake -G Ninja -S . -B build \
     -DCMAKE_BUILD_TYPE=Release \
     -DSTRATA_ENABLE_CUDA=ON \
-    -DCMAKE_CUDA_ARCHITECTURES=120 \
+    -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCH}" \
     -DSTRATA_NATIVE_EXPERTS=ON \
     -DSTRATA_BUILD_TESTS=OFF \
     -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
@@ -138,7 +141,7 @@ build_maya() {
 if [ -x /content/project-maya/build/maya ]; then
   step_ok "Cached"
 else
-  run_with_spinner "Building Maya (CUDA sm_120)..." /content/maya-build.log build_maya || \
+  run_with_spinner "Building Maya (CUDA sm_${CUDA_ARCH})..." /content/maya-build.log build_maya || \
     fail_with_log "Project Maya build failed." /content/maya-build.log 50
   step_ok "Built in $(fmt_duration "$LAST_DURATION")"
 fi
